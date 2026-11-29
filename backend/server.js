@@ -90,7 +90,9 @@ app.use("/api/translate", translateRoutes);
 app.get("/", (req, res) => {
   res.send("LanglyAI API running...");
 });
-
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
 /*
  * This must be after all API routes.
  */
