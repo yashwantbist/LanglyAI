@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { LEVELS } from "../config/levels.js";
 
 const BilingualText = {
   fr: { type: String, required: true },
@@ -7,7 +8,11 @@ const BilingualText = {
 
 const lessonSchema = new mongoose.Schema(
   {
-    level: { type: String, enum: ["A1", "A2", "B1", "B2"], required: true },
+level: {
+  type: String,
+  enum: LEVELS,
+  required: true
+},
     dayNumber: { type: Number, required: true },
     title: { type: String, required: true },
 

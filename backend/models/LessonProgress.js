@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-
+import { LEVELS } from "../config/levels.js";
 const lessonProgressSchema = new mongoose.Schema(
   {
     user: {
@@ -10,10 +10,10 @@ const lessonProgressSchema = new mongoose.Schema(
     },
 
     level: {
-      type: String,
-      enum: ["A1", "A2", "B1", "B2"],
-      required: true,
-    },
+    type: String,
+    enum: LEVELS,
+    required: true
+   },
 
     dayNumber: {
       type: Number,

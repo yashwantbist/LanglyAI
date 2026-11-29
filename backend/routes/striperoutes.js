@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import mongoose from "mongoose";
 import Stripe from "stripe";
-
+import authenticate from "../middleware/authenticate.js";
 import User from "../models/User.js";
 import Subscription from "../models/Subscription.js";
 import Plan from "../models/Plan.js";
@@ -681,6 +681,29 @@ router.get("/:userId", async (req, res) => {
     return res.status(500).json({
       message:
         "Failed to fetch subscription",
+    });
+  }
+});
+router.post("/customer-portal", authenticate, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select("stripeCustomerId");
+
+    if (!user?.stripeCustomerId) {
+      return res.status(404).json({
+        message: "No Stripe billing account was found for your login.",
+      });
+    }
+
+    const session = await stripe.billingPortal.sessions.create({
+      customer: user.stripeCustomerId,
+      return_url: `${getFrontendUrl()}/pricing`,
+    });
+
+    return res.json({ url: session.url });
+  } catch (error) {
+    console.error("Stripe Customer Portal failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to open subscription settings. Please try again.",
     });
   }
 });

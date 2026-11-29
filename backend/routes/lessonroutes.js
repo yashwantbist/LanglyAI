@@ -8,7 +8,17 @@ import Lessonai from "../models/Lessonai.js";
 import LessonProgress from "../models/LessonProgress.js";
 
 import { lessonsData } from "../data/lessonsData.js";
-import { blueprints } from "../data/blueprint.js";
+import {
+  blueprints,
+  levelBlueprints
+} from "../data/blueprint.js";
+
+import {
+  LEVELS,
+  isValidLevel,
+  isValidLessonDay
+} from "../config/levels.js";
+
 import { lessonJsonSchema } from "../data/lessonJsonSchema.js";
 import { requireLevelAccess } from "../middleware/requireSubscription.js";
 
@@ -128,11 +138,35 @@ router.get("/:level/:dayNumber",requireLevelAccess, async (req, res) => {
     const bp = blueprints[lesson.title];
 
     const system = `
-You are a CEFR-aligned French curriculum writer.
-You must produce EXACTLY the JSON schema requested.
-Avoid vague text. Use concrete examples that match the title.
-French language level must match CEFR ${level}.
-`;
+You are an expert French language educator and
+CEFR-aligned curriculum designer.
+
+Generate a complete structured bilingual lesson
+for CEFR level ${level}.
+
+You must produce EXACTLY the requested JSON schema.
+
+Follow these requirements:
+- Match vocabulary and grammar to the CEFR level.
+- Provide accurate and natural French.
+- Provide equivalent English explanations.
+- Use realistic communication scenarios.
+- Avoid repetitive or vague explanations.
+- Ensure exercises and quiz answers are correct.
+- Follow level-specific and lesson-specific blueprints.
+
+For C1:
+- Focus on advanced communication and argumentation.
+- Include complex texts and linguistic nuance.
+- Develop academic and professional competence.
+
+For C2:
+- Focus on precision, flexibility and sophistication.
+- Include stylistic, cultural and pragmatic analysis.
+- Teach implicit meaning and advanced reformulation.
+
+Do not claim that completing a lesson guarantees
+official CEFR certification.`
 
     const user = `
 Create a structured French lesson:
@@ -178,7 +212,9 @@ renderMarkdown rules:
       ],
       response_format: { type: "json_schema", json_schema: lessonJsonSchema },
       temperature: 0.25,
-      max_tokens: 3500,
+      max_tokens: ["C1", "C2"].includes(level)
+            ? 10000
+            : 7000,
     });
 
     const raw = response.choices?.[0]?.message?.content;
