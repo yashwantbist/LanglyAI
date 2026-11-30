@@ -36,51 +36,83 @@ jobs:
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Copy compose file to EC2
-        uses: appleboy/scp-action@v0.1.7
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "docker-compose.yml"
-          target: "~/langlyai/"
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Deploy on EC2
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Prepare SSM parameters
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          envs: DOCKERHUB_USERNAME
-          script: |
-            set -e
+        run: |
+          compose_b64="$(base64 -w 0 docker-compose.yml)"
 
-            mkdir -p ~/langlyai/backend
-            cd ~/langlyai
+          jq -n \
+            --arg username "$DOCKERHUB_USERNAME" \
+            --arg compose_b64 "$compose_b64" \
+            '{
+              commands: [
+                "set -e",
+                "mkdir -p /home/ubuntu/langlyai/backend",
+                "cd /home/ubuntu/langlyai",
+                ("printf %s " + ($compose_b64 | @sh) + " | base64 -d > docker-compose.yml"),
+                ("printf \"DOCKERHUB_USERNAME=%s\\n\" " + ($username | @sh) + " > .env"),
+                "test -f backend/.env",
+                "docker compose --env-file .env pull",
+                "docker compose --env-file .env up -d --remove-orphans",
+                "docker ps",
+                "curl -fsS http://localhost:5000/api/health",
+                "curl -fsS http://localhost/health"
+              ]
+            }' > ssm-parameters.json
 
-            echo "DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME" > .env
+      - name: Deploy through Systems Manager
+        env:
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          command_id="$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "LanglyAI deployment from GitHub Actions" \
+            --parameters file://ssm-parameters.json \
+            --query "Command.CommandId" \
+            --output text)"
 
-            echo "Pulling latest images..."
-            docker compose --env-file .env pull
+          echo "SSM command: $command_id"
 
-            echo "Restarting containers..."
-            docker compose --env-file .env up -d --remove-orphans
+          for attempt in $(seq 1 180); do
+            invocation="$(aws ssm get-command-invocation \
+              --command-id "$command_id" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --output json 2>/dev/null || true)"
 
-            echo "Container status:"
-            docker ps
+            if [ -n "$invocation" ]; then
+              status="$(jq -r '.Status' <<< "$invocation")"
 
-            echo "Testing backend health..."
-            curl -f http://localhost:5000/api/health
+              case "$status" in
+                Success)
+                  jq -r '.StandardOutputContent // empty' <<< "$invocation"
+                  exit 0
+                  ;;
+                Failed|TimedOut|Cancelled|Cancelling)
+                  jq -r '.StandardOutputContent // empty' <<< "$invocation"
+                  jq -r '.StandardErrorContent // empty' <<< "$invocation"
+                  exit 1
+                  ;;
+              esac
+            fi
 
-            echo "Testing frontend health..."
-            curl -f http://localhost/health
+            sleep 5
+          done
 
-            echo "Cleaning old Docker images..."
-            docker image prune -af
+          echo "Timed out waiting for the SSM deployment command."
+          exit 1

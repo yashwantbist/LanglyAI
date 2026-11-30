@@ -1,0 +1,35 @@
+this is the onboarding page
+1.what language do you speak best? eg: Nepali
+2.What language would you like to learn? eg: french. Note: donot allow same language to be both. ie.target & instruction
+3.why do you want to learn french? allow upto 2: work+ imigration, travel + conversation
+4. How much time can you study?
+5. how much {instruction language}french do you already know?
+complete begineer, know some words, can handle simple conversation, not sure
+6. confirmation: show something 
+I understand:
+🇳🇵 Nepali
+
+I'm learning:
+🇫🇷 French
+
+Goals:
+💼 Work
+💬 Conversation
+
+Daily goal:
+20 minutes
+
+Current level:
+Complete beginner
+
+Starting point:
+French A1 · Unit 1
+
+Onboarding
+
+├── LanguageStep
+├── TargetLanguageStep
+├── GoalStep
+├── StudyTimeStep
+├── ExperienceStep
+└── ConfirmationStep
