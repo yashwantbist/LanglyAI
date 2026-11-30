@@ -4,7 +4,7 @@ const rank = {  A1: 1, A2: 2, B1: 3, B2: 4 };
 
 export async function requireLevelAccess(req, res, next) {
   try {
-    const { userId } = req.query; // pass userId in query OR use auth session
+    const userId = req.user?._id;
     const level = req.params.level?.toUpperCase();
 
     if (!userId) return res.status(401).json({ message: "Missing userId" });

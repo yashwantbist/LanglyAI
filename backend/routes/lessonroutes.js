@@ -18,7 +18,7 @@ import {
   isValidLevel,
   isValidLessonDay
 } from "../config/levels.js";
-
+import authenticate from "../middleware/authenticate.js";
 import { lessonJsonSchema } from "../data/lessonJsonSchema.js";
 import { requireLevelAccess } from "../middleware/requireSubscription.js";
 
@@ -98,7 +98,7 @@ router.get("/seed", async (req, res) => {
 });
 
 // get lesson by level + day
-router.get("/:level/:dayNumber",requireLevelAccess, async (req, res) => {
+router.get("/:level/:dayNumber", authenticate, requireLevelAccess, async (req, res) => {
   try {
     const level = req.params.level.toUpperCase();
     const day = Number(req.params.dayNumber);
