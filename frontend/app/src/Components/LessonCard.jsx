@@ -23,7 +23,7 @@ export default function LessonCard() {
   const level = normalizeLevel(params.level);
   const dayNumber = Number(params.dayNumber);
   const [error, setError] = useState("");
-  const userId = user?._id;
+  const userId = user?._id || user?.id;
   const [lesson, setLesson] = useState(null);
   const [loading, setLoading] = useState(true);
   const [levelLessons, setLevelLessons] = useState([]);
