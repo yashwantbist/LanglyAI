@@ -1,24 +1,75 @@
 import Subscription from "../models/Subscription.js";
 
-const rank = {  A1: 1, A2: 2, B1: 3, B2: 4 };
+import {
+  normalizeLevel,
+  isValidLevel,
+  hasLevelAccess,
+} from "../config/levels.js";
+
+
 
 export async function requireLevelAccess(req, res, next) {
   try {
     const userId = req.user?._id;
-    const level = req.params.level?.toUpperCase();
 
-    if (!userId) return res.status(401).json({ message: "Missing userId" });
+    const level = normalizeLevel(req.params.level);
 
-    const sub = await Subscription.findOne({ user: userId });
-    const plan = sub?.plan || "FREE";
-    const ok = (rank[plan] || 0) >= (rank[level] || 0);
+  
 
-    if (!ok) {
-      return res.status(403).json({ message: "Access denied. Upgrade required.", plan });
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        code: "UNAUTHORIZED",
+        message: "Please log in to access lessons.",
+      });
     }
 
-    next();
-  } catch (e) {
-    res.status(500).json({ message: "Subscription check failed", error: e.message });
+  
+
+    if (!isValidLevel(level)) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_LEVEL",
+        message: "Invalid CEFR level.",
+      });
+    }
+
+
+
+    const subscription = await Subscription.findOne({
+      user: userId,
+    });
+
+    const plan =
+      normalizeLevel(subscription?.plan) || "FREE";
+
+ 
+    if (!hasLevelAccess(plan, level)) {
+      return res.status(403).json({
+        success: false,
+        code: "SUBSCRIPTION_REQUIRED",
+        message: "Access denied. Upgrade required.",
+        plan,
+        requiredLevel: level,
+      });
+    }
+
+
+    req.subscription = subscription;
+    req.subscriptionPlan = plan;
+
+    return next();
+  } catch (error) {
+    console.error("SUBSCRIPTION CHECK ERROR:", {
+      name: error.name,
+      code: error.code,
+      level: req.params.level,
+    });
+
+    return res.status(500).json({
+      success: false,
+      code: "SUBSCRIPTION_LOOKUP_FAILED",
+      message: "Subscription check failed.",
+    });
   }
 }
